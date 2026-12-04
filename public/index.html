@@ -10,45 +10,53 @@
   <header id="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <h1><button id="menu-open" type="button" aria-haspopup="dialog">Agence Jojo 117 <em>Bureau des renseignements</em></button></h1>
+      <h1><button id="menu-open" type="button" aria-haspopup="dialog"><span id="agency-name">Agence Jojo 117</span> <em data-i18n="subtitle">Bureau des renseignements</em></button></h1>
     </div>
     <div class="status">
-      <span id="conn-pill" class="pill pill-warn">Connexion…</span>
+      <span id="conn-pill" class="pill pill-warn" data-i18n="connecting">Connexion…</span>
       <span id="session-label" class="session-label"></span>
       <span id="agent-count" class="pill pill-dim">0 agent</span>
     </div>
   </header>
 
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <div class="settings-head"><h2 id="settings-title">Menu de l’agence</h2><button id="menu-close" type="button" aria-label="Fermer">×</button></div>
-    <fieldset><legend>Changer la déco</legend>
-      <label><input type="radio" name="theme" value="office"> Bureau rétro</label>
+    <div class="settings-head"><h2 id="settings-title" data-i18n="menu">Menu de l’agence</h2><button id="menu-close" type="button" aria-label="Fermer" data-i18n-aria="close">×</button></div>
+    <fieldset><legend data-i18n="decor">Changer la déco</legend>
+      <label><input type="radio" name="theme" value="office"> <span data-i18n="office">Bureau rétro</span></label>
       <label><input type="radio" name="theme" value="backrooms"> Backrooms</label>
       <label><input type="radio" name="theme" value="poolrooms"> Pool rooms</label>
     </fieldset>
-    <fieldset><legend>Animaux de compagnie</legend>
-      <label><input type="checkbox" id="pet-brioche"> Brioche · chat Bengal</label>
-      <label><input type="checkbox" id="pet-pria"> Pria · berger australien</label>
+    <fieldset><legend data-i18n="pets">Animaux de compagnie</legend>
+      <label><input type="checkbox" id="pet-brioche"> Brioche · <span data-i18n="cat">chat Bengal</span></label>
+      <label><input type="checkbox" id="pet-pria"> Pria · <span data-i18n="dog">berger australien</span></label>
     </fieldset>
-    <p>Les animaux passent au bureau de temps en temps.</p>
+    <p data-i18n="visits">Les animaux passent au bureau de temps en temps.</p>
+    <fieldset><legend data-i18n="language">Langue</legend>
+      <label><input type="radio" name="language" value="fr"> Français</label>
+      <label><input type="radio" name="language" value="en"> English</label>
+    </fieldset>
+    <fieldset><legend data-i18n="agencyName">Nom de l’agence</legend>
+      <label for="agency-name-input" data-i18n="agencyName">Nom de l’agence</label>
+      <input id="agency-name-input" type="text" maxlength="60">
+    </fieldset>
   </dialog>
 
-  <main id="stage-wrap" tabindex="0" aria-label="Bureau de l’agence">
+  <main id="stage-wrap" tabindex="0" aria-label="Bureau de l’agence" data-i18n-aria="stage">
     <canvas id="stage" width="1280" height="720"></canvas>
 
     <div id="idle-hint" class="overlay hidden">
       <div class="card">
-        <strong>En attente d’une mission…</strong>
-        <p>Les agents rejoignent le bureau lorsqu’une mission leur est confiée.<br>
-        Pour voir une démonstration, utiliser <code>node server/server.mjs --demo</code> en mode démonstration.</p>
+        <strong data-i18n="waiting">En attente d’une mission…</strong>
+        <p><span data-i18n="idle">Les agents rejoignent le bureau lorsqu’une mission leur est confiée.</span><br>
+        <span data-i18n="demoHint">Pour voir une démonstration, utiliser</span> <code>node server/server.mjs --demo</code> <span data-i18n="demoEnd">en mode démonstration.</span></p>
       </div>
     </div>
 
     <div id="offline-hint" class="overlay hidden">
       <div class="card">
-        <strong>Le bureau est déconnecté</strong>
-        <p>Vérifiez que <code>node server/server.mjs</code> est lancé, puis rechargez cette page.</p>
-        <button id="reload-btn" type="button">Reconnecter</button>
+        <strong data-i18n="disconnected">Le bureau est déconnecté</strong>
+        <p><span data-i18n="check">Vérifiez que</span> <code>node server/server.mjs</code> <span data-i18n="reloadHint">est lancé, puis rechargez cette page.</span></p>
+        <button id="reload-btn" type="button" data-i18n="reconnect">Reconnecter</button>
       </div>
     </div>
   </main>
@@ -57,16 +65,16 @@
     <div class="drawer-head">
       <span id="drawer-name">—</span>
       <span id="drawer-state" class="pill">—</span>
-      <button id="drawer-close" type="button" aria-label="Fermer">×</button>
+      <button id="drawer-close" type="button" aria-label="Fermer" data-i18n-aria="close">×</button>
     </div>
     <div id="drawer-body" class="drawer-body">
       <section class="drawer-section" aria-labelledby="drawer-task-title">
-        <h2 id="drawer-task-title">Mission</h2>
+        <h2 id="drawer-task-title" data-i18n="mission">Mission</h2>
         <p id="drawer-task" class="drawer-task">—</p>
       </section>
       <section class="drawer-section drawer-progress-section" aria-labelledby="drawer-progress-title">
         <div class="drawer-section-head">
-          <h2 id="drawer-progress-title">Avancement</h2>
+          <h2 id="drawer-progress-title" data-i18n="progress">Avancement</h2>
           <span id="drawer-progress-count">0 message</span>
         </div>
         <div id="drawer-progress" class="drawer-progress" aria-live="polite"></div>
@@ -74,6 +82,8 @@
     </div>
   </aside>
 
+  <script src="/agency-config.js"></script>
+  <script src="/js/language.js"></script>
   <script src="/js/sprites.js"></script>
   <script src="/js/layout.js"></script>
   <script src="/js/bubbles.js"></script>

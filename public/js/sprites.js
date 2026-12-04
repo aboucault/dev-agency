@@ -40,7 +40,8 @@ const SPRITES = (() => {
     water:         ["prop_water.png", 46],
   };
   const workerPoses = ['stand_front', 'stand_side', 'stand_back', 'walk_front', 'walk_side_a', 'walk_side_b', 'walk_back', 'documents', 'coffee', 'briefcase', 'sit_naked', 'upper_front', 'upper_back'];
-  for (const member of ['devon', 'ursula', 'karen', 'gregoire']) {
+  const members = typeof AGENCY_CONFIG === 'undefined' ? ['devon', 'ursula', 'karen', 'gregoire'] : AGENCY_CONFIG.team.map(x => x.key);
+  for (const member of members) {
     for (const pose of workerPoses) MANIFEST[`${member}_${pose}`] = [`${member}_${pose}.png`, MANIFEST[pose][1]];
   }
   const images = {};
@@ -56,7 +57,7 @@ const SPRITES = (() => {
           resolve();
         };
         img.onerror = () => { console.warn("missing sprite", file); loaded++; resolve(); };
-        img.src = "/assets/" + file + "?v=2";
+        img.src = (typeof AGENCY_CONFIG !== "undefined" && AGENCY_CONFIG.assets.includes(file) ? "/personal-assets/" : "/assets/") + file + "?v=2";
       }));
     return Promise.all(jobs);
   }

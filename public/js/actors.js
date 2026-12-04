@@ -5,6 +5,9 @@
 */
 "use strict";
 
+const teamMembers = () => typeof AGENCY_CONFIG === 'undefined'
+  ? [{key:'devon',name:'Devon'},{key:'ursula',name:'Ursula'},{key:'karen',name:'Karen'},{key:'gregoire',name:'Grégoire'}] : AGENCY_CONFIG.team;
+const normalizedName = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const WALK_SPEED = 150;         // px/s
 const FRAME_MS = 170;           // walk frame flip
 const PRESENT_MS = 1900;        // standing at the boss with documents
@@ -235,7 +238,7 @@ class Worker {
         if (!this.moveStep(now, dt)) {
           this.state = "resting";
           this.bubble.mood = "dim";
-          if (!this.bubble.text) this.bubble.setText("Mission terminée.");
+          if (!this.bubble.text) this.bubble.setText(typeof OfficeLanguage === "undefined" ? "Mission terminée." : OfficeLanguage.t("finished"));
         }
         break;
       case "resting":
@@ -272,7 +275,7 @@ class Worker {
 
   /* ---------- drawing ------------------------------------------------ */
   drawMember(ctx, pose, x, y, opts = {}) {
-    const member = this.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const member = teamMembers().find(x => normalizedName(x.name) === normalizedName(this.name))?.key || normalizedName(this.name);
     const variant = `${member}_${pose}`;
     SPRITES.draw(ctx, SPRITES.get(variant) ? variant : pose, x, y, opts);
   }
@@ -532,7 +535,7 @@ const Boss = {
     ctx.save();
     ctx.fillStyle = "#b89454"; ctx.fillRect(LAYOUT.boss.x - 34, LAYOUT.boss.deskBottom - 94, 68, 34);
     ctx.fillStyle = "#34251b"; ctx.font = "bold 16px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("HUBERT", LAYOUT.boss.x, LAYOUT.boss.deskBottom - 77);
+    ctx.fillText((typeof AGENCY_CONFIG === "undefined" ? "Hubert" : AGENCY_CONFIG.bossName).toUpperCase(), LAYOUT.boss.x, LAYOUT.boss.deskBottom - 77);
     ctx.restore();
     // delivered paper pile on the desk
     ctx.save();
@@ -563,7 +566,7 @@ class Office {
   }
 
   initLounge() {
-    this.lounge = ['Devon', 'Ursula', 'Karen', 'Grégoire'].map((name, i) => {
+    this.lounge = teamMembers().map(({name}, i) => {
       const w = new Worker('lounge-' + i, name, i);
       w.state = 'resting'; w.waypoints = [];
       const spot = LAYOUT.restSpots[i + 3] || LAYOUT.restSpots[i];
@@ -609,7 +612,7 @@ class Office {
   spawn(id, name) {
     if (this.workers.has(id)) return this.workers.get(id);
     const key = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const preferred = ['devon', 'ursula', 'karen', 'gregoire'].indexOf(key);
+    const preferred = teamMembers().findIndex(member => normalizedName(member.name) === key);
     const chosen = this.freeDesks.includes(preferred) ? preferred : this.freeDesks[0];
     const deskIdx = chosen === undefined ? -1 : chosen;
     if (deskIdx >= 0) this.freeDesks.splice(this.freeDesks.indexOf(deskIdx), 1);
@@ -678,7 +681,7 @@ class Office {
     }
     // The four permanent desks remain visible even between missions.
     if (LAYOUT.compact) {
-      const names = ["Devon", "Ursula", "Karen", "Grégoire"];
+      const names = teamMembers().map(member => member.name);
       for (let i = 0; i < names.length; i++) {
         if ([...this.usedDesks.values()].includes(i)) continue;
         const d = LAYOUT.desks[i];

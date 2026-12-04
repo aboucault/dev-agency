@@ -15,6 +15,7 @@
 "use strict";
 
 import http from "node:http";
+import { loadProfile, resolveProfileAsset } from './profile.mjs';
 import { resolvePublicFile } from "./static-path.mjs";
 import { specialistName, isAgentRecord, agentTurnState, isAgentOutputRecord } from "./team.mjs";
 import fs from "node:fs";
@@ -36,6 +37,8 @@ const REPLAY = opt("replay", null);
 const SPEED = Number(opt("speed", 20));
 const SESSIONS_DIR = opt("sessions-dir", path.join(os.homedir(), ".codex", "sessions"));
 
+const PROFILE_DIR = opt("profile", null);
+const PROFILE = loadProfile(PROFILE_DIR);
 const PUBLIC = path.join(__dirname, "..", "public");
 const POLL_MS = 700;
 const OUTPUT_THROTTLE_MS = 450;
@@ -101,7 +104,7 @@ function onActivity(ev) {
   const pathName = (ev.agent_path || "").split("/").filter(Boolean).pop() || "agent-" + ++anonCounter;
   const kind = String(ev.kind || "").toLowerCase();
   const hint = kind === "started" ? pendingSpawns.get(String(ev.event_id || "")) : null;
-  const name = specialistName(hint?.taskName) || specialistName(pathName) || pathName;
+  const name = specialistName(hint?.taskName, PROFILE.team) || specialistName(pathName, PROFILE.team) || pathName;
   let a = [...agents.values()].find(x => x.threadId === threadId);
   if (!a) {
     a = {
@@ -403,7 +406,7 @@ function discoverSubagent(id, info) {
   if (a) return a;
   const pathName = (info.agentPath || "").split("/").filter(Boolean).pop()
     || info.nick || "agent-" + ++anonCounter;
-  const name = specialistName(pathName) || pathName;
+  const name = specialistName(pathName, PROFILE.team) || pathName;
   a = {
     id: "ag-" + String(id).replace(/-/g, "").slice(-8), name, threadId: id,
     state: "working", text: "Au travail…", task: name,
@@ -653,6 +656,19 @@ function registerSidebar() {
 const server = http.createServer((req, res) => {
   if (![ `127.0.0.1:${PORT}`, `localhost:${PORT}` ].includes(req.headers.host)) { res.writeHead(403); res.end("Forbidden"); return; }
   const url = new URL(req.url, "http://x");
+  if (url.pathname === "/agency-config.js") {
+    res.writeHead(200, {"Content-Type":"text/javascript; charset=utf-8", "Cache-Control":"no-store"});
+    res.end("const AGENCY_CONFIG = " + JSON.stringify(PROFILE).replace(/</g,"\\u003c") + ";"); return;
+  }
+  if (url.pathname.startsWith("/personal-assets/")) {
+    const name = url.pathname.slice("/personal-assets/".length);
+    const file = resolveProfileAsset(PROFILE_DIR, PROFILE.assets, name);
+    if (!file) { res.writeHead(404); res.end("not found"); return; }
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end("not found"); return; }
+      res.writeHead(200, {"Content-Type": MIME[path.extname(file)] || "application/octet-stream"}); res.end(data);
+    }); return;
+  }
   if (url.pathname === "/events") {
     res.writeHead(200, {
       "Content-Type": "text/event-stream",

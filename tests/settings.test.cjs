@@ -19,3 +19,11 @@ test('theme and each pet choice survive reload', () => {
   const loaded = run(values).load();
   assert.equal(loaded.theme, 'poolrooms'); assert.equal(loaded.brioche, true); assert.equal(loaded.pria, false);
 });
+test('agency name persists and defaults when empty', () => {
+  const values = {}, prefs = run(values);
+  assert.equal(prefs.load().agencyName, 'Agence Jojo 117');
+  prefs.save({theme:'office', brioche:false, pria:false, agencyName:'My agency'});
+  assert.equal(run(values).load().agencyName, 'My agency');
+  prefs.save({theme:'office', brioche:false, pria:false, agencyName:'  '});
+  assert.equal(run(values).load().agencyName, 'Agence Jojo 117');
+});

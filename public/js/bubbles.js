@@ -225,7 +225,7 @@ class BossBubble {
   }
 
   shout(now, ms = 3600) {
-    if (!this.pool.length) this.pool = [...BOSS_PHRASES];
+    if (!this.pool.length) this.pool = [...(typeof OfficeLanguage === 'undefined' ? BOSS_PHRASES : OfficeLanguage.t('boss'))];
     const i = Math.floor(Math.random() * this.pool.length);
     this.text = this.pool.splice(i, 1)[0];
     this.since = now;

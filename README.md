@@ -37,6 +37,22 @@ node server/server.mjs --sessions-dir /chemin/vers/sessions
 
 Les noms de tâches `devon`, `ursula`, `karen` et `gregoire`, éventuellement suivis d’un suffixe séparé par `_`, sont reconnus comme personnages de l’agence. D’autres noms peuvent être affichés avec le personnage générique. Pour adapter l’équipe, consultez `server/team.mjs` et les personnages et emplacements dans `public/js/actors.js` ; les sprites sont dans `public/assets/`. Le portrait peut être remplacé par une image portant le même nom. Ces modifications se font dans votre copie du projet.
 
+## Profil personnel séparé
+
+Le nom, les agents et les images peuvent être fournis depuis un dossier extérieur au dépôt. Dans ce dossier, créez `profile.json` et un sous-dossier `assets/` :
+
+```json
+{"agencyName":"Mon agence","bossName":"Hubert","team":[{"key":"devon","name":"Devon"}],"assets":["boss.png"]}
+```
+
+Les clés d'agents correspondent aux noms des tâches Codex et aux préfixes des images ; jusqu'à quatre agents sont affichés. Les images déclarées dans `assets` remplacent celles de même nom dans le socle. Les chemins doivent être de simples noms de fichiers PNG, JPG ou SVG ; seuls les fichiers déclarés du dossier `assets` sont servis. Lancer avec :
+
+```sh
+node server/server.mjs --profile /chemin/vers/profil --port 8791
+```
+
+Le choix de langue, le nom saisi dans le menu, les animaux et le décor sont enregistrés par navigateur et par origine (adresse et port). Une préférence déjà enregistrée a priorité sur le nom du profil. Les sessions Codex restent locales. Conservez et sauvegardez le dossier personnel séparément du dépôt ; vérifiez la compatibilité du profil et les tests avant une mise à jour.
+
 ## Vérification et ressources
 
 ```sh

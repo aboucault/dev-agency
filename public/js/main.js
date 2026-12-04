@@ -46,24 +46,47 @@
   const drawerProgressCount = document.getElementById("drawer-progress-count");
   let drawerAgentId = null;
 
-  const STATE_LABEL = {
-    spawning: "Arrivée", working: "En mission", delivering: "Livraison",
-    resting: "Au repos", failed: "Erreur", failed_idle: "À revoir",
-    recalled: "Rappelé", completed: "Livraison",
-  };
+  let connection = 'connecting', demoLabel = false;
+  const t = key => OfficeLanguage.t(key);
+  const nameInput = document.getElementById('agency-name-input');
+  nameInput.value = settings.agencyName;
+  function updateName() {
+    settings.agencyName = nameInput.value.trim() || defaultAgencyName();
+    document.getElementById('agency-name').textContent = settings.agencyName;
+    document.title = settings.agencyName + ' · ' + t('subtitle');
+    OfficePreferences.save(settings);
+  }
+  nameInput.addEventListener('change', updateName);
+  function applyLanguage() {
+    document.documentElement.lang = OfficeLanguage.current;
+    document.title = settings.agencyName + ' · ' + t('subtitle');
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+    document.querySelectorAll('input[name="language"]').forEach(el => { el.checked = el.value === OfficeLanguage.current; });
+    connPill.textContent = t(connection);
+    if (demoLabel) sessionLabel.textContent = t('demo');
+    const selected = drawerAgentId && office.get(drawerAgentId);
+    if (selected) renderDrawer(selected);
+    Boss.bubble.pool = [];
+  }
+  document.querySelectorAll('input[name="language"]').forEach(el => el.addEventListener('change', () => {
+    OfficeLanguage.set(el.value); applyLanguage();
+  }));
+  updateName(); applyLanguage();
 
-  function setConn(cls, text) {
-    connPill.className = "pill " + cls;
-    connPill.textContent = text;
+  function setConn(cls, key) {
+    connection = key; connPill.className = "pill " + cls;
+    connPill.textContent = t(key);
   }
 
   function refreshChrome(snapshot) {
     const n = office.workers.size;
-    agentCount.textContent = `${n} agent(s)`;
+    agentCount.textContent = `${n} agent${n === 1 ? "" : "s"}`;
     if (snapshot) {
-      sessionLabel.textContent = snapshot.sessionLabel || "";
-      if (snapshot.demo) setConn("pill-ok", "Démonstration");
-      else setConn("pill-ok", "En direct");
+      demoLabel = !!snapshot.demo && snapshot.sessionLabel === "Démonstration";
+      sessionLabel.textContent = demoLabel ? t("demo") : snapshot.sessionLabel || "";
+      if (snapshot.demo) setConn("pill-ok", "demo");
+      else setConn("pill-ok", "live");
     }
     idleHint.classList.add("hidden");
   }
@@ -103,7 +126,7 @@
     es = new EventSource("/events");
     es.onopen = () => { retries = 0; offlineHint.classList.add("hidden"); };
     es.onerror = () => {
-      setConn("pill-err", "Déconnecté");
+      setConn("pill-err", "offline");
       if (++retries >= 4) {
         offlineHint.classList.remove("hidden");
         es.close();
@@ -121,7 +144,7 @@
         case "spawn": {
           const w = office.spawn(msg.id, msg.name);
           w.setTask(msg.task || msg.name);
-          w.setText("Au travail…");
+          w.setText(t("workingText"));
           refreshChrome();
           break;
         }
@@ -178,7 +201,7 @@
 
   /* ------------------------------------------------------------ drawer */
   function renderDrawerState(w) {
-    drawerState.textContent = STATE_LABEL[w.state] || w.state;
+    drawerState.textContent = t(w.state);
     drawerState.className = "pill st-" + (w.state === "failed_idle" ? "failed" : w.state);
   }
 
@@ -190,7 +213,7 @@
     if (!w.history.length) {
       const empty = document.createElement("p");
       empty.className = "drawer-empty";
-      empty.textContent = "Aucun message pour le moment.";
+      empty.textContent = t("noMessages");
       drawerProgress.appendChild(empty);
       return;
     }
@@ -201,7 +224,7 @@
       entry.setAttribute("role", "listitem");
       const label = document.createElement("span");
       label.className = "progress-index";
-      label.textContent = "Message " + (index + 1);
+      label.textContent = t("message") + " " + (index + 1);
       const content = document.createElement("pre");
       content.textContent = text;
       entry.append(label, content);
@@ -214,7 +237,7 @@
 
   function renderDrawer(w) {
     drawerName.textContent = w.name;
-    drawerTask.textContent = w.task || "Mission non précisée";
+    drawerTask.textContent = w.task || t("noTask");
     renderDrawerState(w);
     renderProgress(w);
   }
@@ -285,7 +308,7 @@
   ctx.fillRect(0, 0, LAYOUT.W, LAYOUT.H);
   ctx.fillStyle = "#ffe9c9";
   ctx.font = "16px sans-serif";
-  ctx.fillText("Ouverture du bureau…", 40, 60);
+  ctx.fillText(t("opening"), 40, 60);
 
   SPRITES.load().then(() => {
     const stageWrap = document.getElementById("stage-wrap");

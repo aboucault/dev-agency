@@ -9,9 +9,9 @@ export function isAgentOutputRecord(record) {
   return !!p && ((record.type === 'response_item' && p.type === 'message' && p.role === 'assistant')
     || (record.type === 'event_msg' && p.type === 'agent_message'));
 }
-export function specialistName(taskName) {
+export function specialistName(taskName, team = Object.entries(TEAM).map(([key,name]) => ({key,name}))) {
   const prefix = String(taskName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split('_')[0];
-  return TEAM[prefix] || null;
+  return team.find(member => member.key === prefix)?.name || null;
 }
 
 // A forked rollout may contain copied parent turns with fresh timestamps.
