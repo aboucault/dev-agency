@@ -54,3 +54,18 @@ test('only the player whose turn it is performs a game gesture',()=>{
   painted.length=0; player.drawGameAction(ctx,2300);
   assert.equal(painted.length,0);
 });
+test('concurrent sessions for one specialist share one visible person and the reserved desk',()=>{
+ const office=makeOffice(); const first=office.spawn('devon-old','Devon'); first.state='resting';
+ const second=office.spawn('devon-new','Devon'); second.state='working';
+ const ursula=office.spawn('ursula-active','Ursula'); ursula.state='working';
+ assert.equal(first.deskIdx,0); assert.equal(second.deskIdx,0); assert.equal(ursula.deskIdx,1);
+ assert.equal(office.workers.size,3, 'all sessions retained');
+ assert.deepEqual(Array.from(office.visibleWorkers(),w=>w.id),['devon-new','ursula-active']);
+ assert.deepEqual(Array.from(office.visibleLounge(),w=>w.name),['Karen','Grégoire']);
+ second.state='resting'; first.state='working';
+ assert.equal(office.visibleWorkers().find(w=>w.name==='Devon').id,'devon-old');
+});
+test('unknown session does not occupy a specialist reserved desk',()=>{
+ const office=makeOffice(); const other=office.spawn('other','Auditeur');
+ assert.equal(other.deskIdx,4); assert.equal(office.spawn('ursula','Ursula').deskIdx,1);
+});

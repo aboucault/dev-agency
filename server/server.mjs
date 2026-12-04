@@ -15,6 +15,7 @@
 "use strict";
 
 import http from "node:http";
+import { readRateLimits, readContextRemaining } from "./rate-limits.mjs";
 import { loadProfile, resolveProfileAsset } from './profile.mjs';
 import { resolvePublicFile } from "./static-path.mjs";
 import { specialistName, isAgentRecord, agentTurnState, isAgentOutputRecord } from "./team.mjs";
@@ -49,6 +50,8 @@ const MAX_TEXT = 2400;
 const agents = new Map();
 let sessionActive = false;
 let sessionLabel = "";
+let rateLimits = null;
+let contextRemaining = null;
 let seq = 0;
 
 const sseClients = new Set();
@@ -66,7 +69,7 @@ function snapshot() {
       id: a.id, name: a.name, state: a.state, text: a.text,
       task: a.task, history: [...(a.history || [])],
     })),
-    sessionActive, sessionLabel, demo: DEMO || !!REPLAY,
+    sessionActive, sessionLabel, rateLimits, contextRemaining, demo: DEMO || !!REPLAY,
   };
 }
 
@@ -319,6 +322,16 @@ function processRootLine(line) {
   const p = rec.payload;
   if (!p) return;
 
+  if (rec.type === "event_msg" && p.type === "token_count") {
+    const next = readRateLimits(p);
+    if (next) { rateLimits = next; broadcast("rateLimits", { rateLimits }); }
+    if (p.info) { contextRemaining = readContextRemaining(p); broadcast("context", { contextRemaining }); }
+    return;
+  }
+  if (p.type === "context_compacted") {
+    contextRemaining = null; broadcast("context", { contextRemaining });
+    return;
+  }
   if (rec.type === "session_meta") {
     sessionLabel = `${p.cwd ? path.basename(p.cwd) : "session"} · ${p.cli_version || ""}`.trim();
     sessionActive = true;
@@ -453,6 +466,10 @@ function poll() {
     fileOffsets.set(rootFile, 0);
     if (switching) {
       agents.clear();
+      rateLimits = null;
+      contextRemaining = null;
+      broadcast("rateLimits", { rateLimits });
+      broadcast("context", { contextRemaining });
       pendingSpawns.clear();
       broadcast("reset", {});
     }

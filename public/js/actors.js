@@ -473,6 +473,8 @@ const Boss = {
   nodCount: 0,
   bubble: new BossBubble(),
   nextShout: 0,
+  rateLimits: null,
+  contextRemaining: null,
 
   nod(now) {
     this.nodUntil = now + 620;
@@ -490,7 +492,7 @@ const Boss = {
     }
   },
 
-  draw(ctx, now) {
+  draw(ctx, now, theme = 'office') {
     const nodding = now < this.nodUntil;
     const dy = nodding ? Math.round(Math.sin((this.nodUntil - now) / 90) * 2 + 2) : 0;
     SPRITES.draw(ctx, "boss_chair", LAYOUT.boss.x, LAYOUT.boss.chairBottom, { dy });
@@ -498,7 +500,7 @@ const Boss = {
     const phase = now % 24000;
     const bx = LAYOUT.boss.x, by = LAYOUT.boss.deskBottom;
     const desk = SPRITES.get('boss_desk');
-    const coffee = phase >= 13000 && phase < 16500 && desk;
+    const coffee = theme === 'office' && phase >= 13000 && phase < 16500 && desk;
     // Hide the original cup only while it is being moved; the moving sprite
     // below is cropped from that same cup in the desk image.
     ctx.save();
@@ -510,7 +512,23 @@ const Boss = {
       ctx.rect(bx - desk.w / 2 + 388 * scale, top, 45 * scale, 56 * scale);
       ctx.clip('evenodd');
     }
-    SPRITES.draw(ctx, "boss_desk", bx, by);
+    if (theme === 'office') SPRITES.draw(ctx, "boss_desk", bx, by);
+    else {
+      const pool = theme === 'poolrooms';
+      ctx.fillStyle = pool ? '#b9d1cf' : '#9a886b'; ctx.fillRect(bx-170,by-117,340,20);
+      ctx.fillStyle = pool ? '#789d9b' : '#756b5a'; ctx.fillRect(bx-158,by-97,316,97);
+      ctx.fillStyle = pool ? '#d2e8de' : '#cbbd9e'; ctx.fillRect(bx-161,by-123,322,8);
+      if (pool) {
+        ctx.fillStyle='#397e9b'; ctx.fillRect(bx+91,by-172,47,51); ctx.fillRect(bx+85,by-166,59,39);
+        ctx.fillStyle='#72c3d8'; ctx.fillRect(bx+94,by-169,41,43); ctx.fillRect(bx+89,by-162,51,29);
+        ctx.fillStyle='#d9f0e9'; ctx.fillRect(bx+96,by-164,37,29); ctx.fillStyle='#285c70'; ctx.fillRect(bx+100,by-160,29,21);
+        ctx.fillStyle='#9bdee5'; ctx.fillRect(bx+103,by-156,20,3);
+      } else {
+        ctx.fillStyle='#cbbd9e'; ctx.fillRect(bx+85,by-164,59,45);
+        ctx.fillStyle='#eee5c8'; ctx.fillRect(bx+89,by-160,51,36);
+        ctx.fillStyle='#3a514a'; ctx.fillRect(bx+94,by-155,41,26);
+      }
+    }
     ctx.restore();
     ctx.save();
     if (phase < 4500) {
@@ -551,6 +569,23 @@ const Boss = {
     ctx.restore();
   },
 
+  drawQuota(ctx) {
+    const bx = LAYOUT.boss.x, by = LAYOUT.boss.deskBottom;
+    // Remaining quota is a percentage from Codex, never a token estimate.
+    ctx.save();
+    ctx.fillStyle = '#2c2922'; ctx.fillRect(bx - 67, by - 56, 134, 42);
+    ctx.strokeStyle = '#b89454'; ctx.lineWidth = 2; ctx.strokeRect(bx - 67, by - 56, 134, 42);
+    ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const remaining = item => item && item.resetsAt * 1000 > Date.now() ? `${Math.round(item.remaining)}%` : '—';
+    ctx.fillStyle = '#f4e3b4';
+    const week = typeof OfficeLanguage === 'undefined' ? '7d' : OfficeLanguage.t('weekShort');
+    const context = typeof OfficeLanguage === 'undefined' ? 'Context' : OfficeLanguage.t('context');
+    const value = Number.isFinite(this.contextRemaining) ? `${this.contextRemaining}%` : '—';
+    ctx.fillText(`${context} ${value}`, bx, by - 44);
+    ctx.fillText(`5h ${remaining(this.rateLimits?.fiveHours)}  ${week} ${remaining(this.rateLimits?.week)}`, bx, by - 27);
+    ctx.restore();
+  },
+
   drawBubble(ctx, now) {
     this.bubble.draw(ctx, LAYOUT.boss.headX, LAYOUT.boss.headY, now);
   },
@@ -576,13 +611,29 @@ class Office {
     this.nextLounge = 0;
   }
 
+  visibleWorkers() {
+    // Sessions stay separate for their events and history; one known specialist
+    // is represented by one person, favouring the currently active session.
+    const known = new Set(teamMembers().map(m => normalizedName(m.name)));
+    const rank = w => ['spawning','working','recalled'].includes(w.state) ? 3
+      : ['delivering','presenting','rest_walk','failed'].includes(w.state) ? 2 : 1;
+    const visible = new Map();
+    for (const w of this.workers.values()) {
+      const name = normalizedName(w.name);
+      const key = known.has(name) ? name : w.id;
+      const previous = visible.get(key);
+      if (!previous || rank(w) >= rank(previous)) visible.set(key, w);
+    }
+    return [...visible.values()];
+  }
+
   visibleLounge() {
-    const realNames = new Set([...this.workers.values()].map(w => w.name));
-    return this.lounge.filter(w => !realNames.has(w.name));
+    const realNames = new Set(this.visibleWorkers().map(w => normalizedName(w.name)));
+    return this.lounge.filter(w => !realNames.has(normalizedName(w.name)));
   }
 
   loungeActors() {
-    return [...this.visibleLounge(), ...[...this.workers.values()].filter(w => w.state === 'resting')];
+    return [...this.visibleLounge(), ...this.visibleWorkers().filter(w => w.state === 'resting')];
   }
 
   gameSpots() {
@@ -613,9 +664,12 @@ class Office {
     if (this.workers.has(id)) return this.workers.get(id);
     const key = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const preferred = teamMembers().findIndex(member => normalizedName(member.name) === key);
-    const chosen = this.freeDesks.includes(preferred) ? preferred : this.freeDesks[0];
+    // Known specialists always use their own desk, even with parallel sessions.
+    // Unrecognised agents use only desks beyond the permanent team's places.
+    const chosen = preferred >= 0 ? preferred : this.freeDesks.find(i => i >= teamMembers().length);
     const deskIdx = chosen === undefined ? -1 : chosen;
-    if (deskIdx >= 0) this.freeDesks.splice(this.freeDesks.indexOf(deskIdx), 1);
+    const freeIndex = this.freeDesks.indexOf(deskIdx);
+    if (freeIndex >= 0) this.freeDesks.splice(freeIndex, 1);
     const w = new Worker(id, name, deskIdx);
     if (deskIdx >= 0) this.usedDesks.set(id, deskIdx);
     this.workers.set(id, w);
@@ -652,7 +706,7 @@ class Office {
 
   draw(ctx, now) {
     // z-order: boss (back) -> entities sorted by feet y -> bubbles on top
-    Boss.draw(ctx, now);
+    Boss.draw(ctx, now, this.theme);
 
     const ents = [];
     ents.push({ y: LAYOUT.chaise.y, draw: () => SPRITES.draw(ctx, "chaise", LAYOUT.chaise.x, LAYOUT.chaise.y) });
@@ -680,28 +734,30 @@ class Office {
       ents.push({ y: b.y, draw: () => SPRITES.draw(ctx, "trash", b.x, b.y) });
     }
     // The four permanent desks remain visible even between missions.
-    if (LAYOUT.compact) {
+    if (LAYOUT.compact || this.theme === 'backrooms' || this.theme === 'poolrooms') {
       const names = teamMembers().map(member => member.name);
+      const occupied = new Set(this.visibleWorkers().map(w => w.deskIdx));
       for (let i = 0; i < names.length; i++) {
-        if ([...this.usedDesks.values()].includes(i)) continue;
+        if (occupied.has(i)) continue;
         const d = LAYOUT.desks[i];
-        ents.push({y: d.y, draw: () => { SPRITES.draw(ctx, "desk", d.x, d.y); this.drawNameplate(ctx, {name:names[i], desk:d, state:"idle"}); }});
+        ents.push({y: d.y, draw: () => { this.drawDesk(ctx, d); this.drawNameplate(ctx, {name:names[i], desk:d, state:"idle"}); }});
       }
     }
     // every occupied desk is its own entity
-    for (const [id, deskIdx] of this.usedDesks) {
-      const w = this.workers.get(id);
+    for (const w of this.visibleWorkers()) {
+      const deskIdx = w.deskIdx;
+      if (deskIdx < 0) continue;
       const d = LAYOUT.desks[deskIdx];
       ents.push({
         y: d.y,
         draw: () => {
-          SPRITES.draw(ctx, "desk", d.x, d.y);
+          this.drawDesk(ctx, d);
           if (w) this.drawNameplate(ctx, w);
         },
       });
     }
     // workers: seated ones sit on a chair in front of their desk
-    for (const w of [...this.workers.values(), ...this.visibleLounge()]) {
+    for (const w of [...this.visibleWorkers(), ...this.visibleLounge()]) {
       const seated = w.desk && ["working", "failed_idle"].includes(w.state);
       if (seated) {
         ents.push({
@@ -717,14 +773,45 @@ class Office {
     for (const e of ents) e.draw();
 
     // bubbles above everything
-    const visibleWorkers = [...this.workers.values()].filter(w => w.state !== "resting" && w.bubble.text);
+    const visibleWorkers = this.visibleWorkers().filter(w => w.state !== "resting" && w.bubble.text);
     if (LAYOUT.compact && visibleWorkers.length) {
       // Cycle messages so large, readable bubbles do not cover each other.
       visibleWorkers[Math.floor(now / 5000) % visibleWorkers.length].drawBubble(ctx, now);
     } else if (!LAYOUT.compact) {
-      for (const w of this.workers.values()) w.drawBubble(ctx, now);
+      for (const w of visibleWorkers) w.drawBubble(ctx, now);
     }
     if (!LAYOUT.compact) Boss.drawBubble(ctx, now);
+    Boss.drawQuota(ctx);
+  }
+
+  drawDesk(ctx, d) {
+    if (this.theme !== 'backrooms' && this.theme !== 'poolrooms') {
+      SPRITES.draw(ctx, 'desk', d.x, d.y); return;
+    }
+    const pool = this.theme === 'poolrooms', x = d.x, y = d.y;
+    ctx.save();
+    // Chunky desk and a CRT, in beige office plastic or translucent blue.
+    ctx.fillStyle = pool ? '#6d8884' : '#9a886b'; ctx.fillRect(x-78,y-50,156,12);
+    if (pool) { ctx.fillStyle='#9fbab2'; ctx.fillRect(x-78,y-50,156,4); }
+    ctx.fillStyle = pool ? '#526c68' : '#776c5c'; ctx.fillRect(x-72,y-38,10,38); ctx.fillRect(x+62,y-38,10,38);
+    if (pool) {
+      // Stepped, rounded blue shell with a pale inset like a translucent iMac.
+      ctx.fillStyle='#387d9f'; ctx.fillRect(x-21,y-103,42,49); ctx.fillRect(x-26,y-97,52,36); ctx.fillRect(x-17,y-107,34,5);
+      ctx.fillStyle='#65bdd7'; ctx.fillRect(x-19,y-102,38,44); ctx.fillRect(x-24,y-94,48,29);
+      ctx.fillStyle='#d9efed'; ctx.fillRect(x-16,y-98,32,31); ctx.fillRect(x-19,y-94,38,23);
+      ctx.fillStyle='#285b72'; ctx.fillRect(x-13,y-94,26,22);
+      ctx.fillStyle='#83d4e4'; ctx.fillRect(x-10,y-91,19,3);
+      ctx.fillStyle='#9be0e6'; ctx.fillRect(x-14,y-64,28,5);
+      ctx.fillStyle='#438ca5'; ctx.fillRect(x-17,y-56,34,5);
+    } else {
+      ctx.fillStyle='#cbbd9e'; ctx.fillRect(x-25,y-98,50,45);
+      ctx.fillStyle='#eee5c8'; ctx.fillRect(x-21,y-94,42,37);
+      ctx.fillStyle='#3a514a'; ctx.fillRect(x-17,y-90,34,25);
+      ctx.fillStyle='#93b4a1'; ctx.fillRect(x-14,y-87,25,2);
+      ctx.fillStyle='#ac9e84'; ctx.fillRect(x-14,y-54,28,5);
+    }
+    ctx.fillStyle = pool ? '#e5f2ee' : '#dbd0b6'; ctx.fillRect(x+26,y-57,31,5);
+    ctx.restore();
   }
 
   drawNameplate(ctx, w) {

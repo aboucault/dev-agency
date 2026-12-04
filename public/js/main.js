@@ -10,6 +10,7 @@
   const scene = new Scene();
   const settings = OfficePreferences.load();
   scene.theme = settings.theme;
+  office.theme = settings.theme;
   const pets = {brioche: new Pet('brioche'), pria: new Pet('pria')};
   for (const kind of Object.keys(pets)) pets[kind].setEnabled(settings[kind], performance.now());
   const dialog = document.getElementById('settings-dialog');
@@ -17,7 +18,7 @@
   document.getElementById('menu-close').addEventListener('click', () => dialog.close());
   for (const radio of document.querySelectorAll('input[name="theme"]')) {
     radio.checked = radio.value === settings.theme;
-    radio.addEventListener('change', () => { settings.theme = radio.value; scene.theme = radio.value; scene.build(); OfficePreferences.save(settings); });
+    radio.addEventListener('change', () => { settings.theme = radio.value; scene.theme = radio.value; office.theme = radio.value; scene.build(); OfficePreferences.save(settings); });
   }
   for (const kind of Object.keys(pets)) {
     const input = document.getElementById('pet-' + kind); input.checked = settings[kind];
@@ -80,7 +81,7 @@
   }
 
   function refreshChrome(snapshot) {
-    const n = office.workers.size;
+    const n = office.visibleWorkers().length;
     agentCount.textContent = `${n} agent${n === 1 ? "" : "s"}`;
     if (snapshot) {
       demoLabel = !!snapshot.demo && snapshot.sessionLabel === "Démonstration";
@@ -115,6 +116,8 @@
         w.bubble.mood = "dim";
       }
     }
+    Boss.rateLimits = s.rateLimits || null;
+    Boss.contextRemaining = Number.isFinite(s.contextRemaining) ? s.contextRemaining : null;
     refreshChrome(s);
     const selected = selectedId && office.get(selectedId);
     if (selected) openDrawer(selected);
@@ -140,6 +143,12 @@
         case "snapshot":
           gotSnapshot = true;
           applySnapshot(msg);
+          break;
+        case "rateLimits":
+          Boss.rateLimits = msg.rateLimits || null;
+          break;
+        case "context":
+          Boss.contextRemaining = Number.isFinite(msg.contextRemaining) ? msg.contextRemaining : null;
           break;
         case "spawn": {
           const w = office.spawn(msg.id, msg.name);
@@ -269,7 +278,7 @@
     const point = canvasPoint(ev);
     if (!point) { closeDrawer(); return; }
     // Employees with lower feet are drawn later, so test those first.
-    const workers = [...office.workers.values()].sort((a, b) => {
+    const workers = office.visibleWorkers().sort((a, b) => {
       const ab = a.hitBounds(), bb = b.hitBounds();
       return (bb.y + bb.h) - (ab.y + ab.h);
     });
@@ -280,7 +289,7 @@
   });
   canvas.addEventListener("mousemove", (ev) => {
     const point = canvasPoint(ev);
-    canvas.style.cursor = point && [...office.workers.values()]
+    canvas.style.cursor = point && office.visibleWorkers()
       .some(w => w.hitTest(point.x, point.y)) ? "pointer" : "default";
   });
 
@@ -290,10 +299,10 @@
     const dt = Math.min(100, now - last);
     last = now;
     office.update(now, dt);
-    const people = [...office.workers.values(), ...office.visibleLounge()];
+    const people = [...office.visibleWorkers(), ...office.visibleLounge()];
     for (const pet of Object.values(pets)) pet.update(now, dt, people);
     ctx.clearRect(0, 0, LAYOUT.W, LAYOUT.H);
-    scene.draw(ctx);
+    scene.draw(ctx, now);
     office.draw(ctx, now);
     for (const pet of Object.values(pets)) pet.draw(ctx, now);
     if (drawerAgentId) {

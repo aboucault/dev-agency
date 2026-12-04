@@ -4,6 +4,8 @@ Un bureau en pixel art pour suivre les agents d’une session Codex : ils rejoig
 
 Le bureau rétro est proposé par défaut. Cliquez sur **Agence Jojo 117** pour choisir le décor (bureau, backrooms ou pool rooms) et activer Brioche ou Pria. Les préférences sont enregistrées dans le navigateur. Cliquez sur un agent pour lire sa mission et ses messages. Le portrait et les personnages de l’agence sont inclus ; ils peuvent être personnalisés localement.
 
+Le panneau sur le bureau du responsable affiche les pourcentages restants des limites Codex sur cinq heures et sept jours quand les journaux locaux les fournissent. Il indique « — » si la donnée est absente ou si la fenêtre a expiré ; les données sont mises à jour quand Codex émet un nouvel événement. Ce sont des pourcentages d’usage, pas un nombre fixe de tokens.
+
 ## Démarrage
 
 Il faut **Node.js 18 ou plus récent** et un navigateur moderne. Aucun paquet npm n’est nécessaire. Le mode réel nécessite des sessions locales Codex contenant l’activité des sous-agents.
