@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agence Jojo 117 · Bureau des renseignements</title>
+<link rel="stylesheet" href="/css/office.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1><button id="menu-open" type="button" aria-haspopup="dialog">Agence Jojo 117 <em>Bureau des renseignements</em></button></h1>
+    </div>
+    <div class="status">
+      <span id="conn-pill" class="pill pill-warn">Connexion…</span>
+      <span id="session-label" class="session-label"></span>
+      <span id="agent-count" class="pill pill-dim">0 agent</span>
+    </div>
+  </header>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-head"><h2 id="settings-title">Menu de l’agence</h2><button id="menu-close" type="button" aria-label="Fermer">×</button></div>
+    <fieldset><legend>Changer la déco</legend>
+      <label><input type="radio" name="theme" value="office"> Bureau rétro</label>
+      <label><input type="radio" name="theme" value="backrooms"> Backrooms</label>
+      <label><input type="radio" name="theme" value="poolrooms"> Pool rooms</label>
+    </fieldset>
+    <fieldset><legend>Animaux de compagnie</legend>
+      <label><input type="checkbox" id="pet-brioche"> Brioche · chat Bengal</label>
+      <label><input type="checkbox" id="pet-pria"> Pria · berger australien</label>
+    </fieldset>
+    <p>Les animaux passent au bureau de temps en temps.</p>
+  </dialog>
+
+  <main id="stage-wrap" tabindex="0" aria-label="Bureau de l’agence">
+    <canvas id="stage" width="1280" height="720"></canvas>
+
+    <div id="idle-hint" class="overlay hidden">
+      <div class="card">
+        <strong>En attente d’une mission…</strong>
+        <p>Les agents rejoignent le bureau lorsqu’une mission leur est confiée.<br>
+        Pour voir une démonstration, utiliser <code>node server/server.mjs --demo</code> en mode démonstration.</p>
+      </div>
+    </div>
+
+    <div id="offline-hint" class="overlay hidden">
+      <div class="card">
+        <strong>Le bureau est déconnecté</strong>
+        <p>Vérifiez que <code>node server/server.mjs</code> est lancé, puis rechargez cette page.</p>
+        <button id="reload-btn" type="button">Reconnecter</button>
+      </div>
+    </div>
+  </main>
+
+  <aside id="drawer" class="hidden">
+    <div class="drawer-head">
+      <span id="drawer-name">—</span>
+      <span id="drawer-state" class="pill">—</span>
+      <button id="drawer-close" type="button" aria-label="Fermer">×</button>
+    </div>
+    <div id="drawer-body" class="drawer-body">
+      <section class="drawer-section" aria-labelledby="drawer-task-title">
+        <h2 id="drawer-task-title">Mission</h2>
+        <p id="drawer-task" class="drawer-task">—</p>
+      </section>
+      <section class="drawer-section drawer-progress-section" aria-labelledby="drawer-progress-title">
+        <div class="drawer-section-head">
+          <h2 id="drawer-progress-title">Avancement</h2>
+          <span id="drawer-progress-count">0 message</span>
+        </div>
+        <div id="drawer-progress" class="drawer-progress" aria-live="polite"></div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="/js/sprites.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/bubbles.js"></script>
+  <script src="/js/scene.js"></script>
+  <script src="/js/actors.js"></script>
+  <script src="/js/preferences.js"></script>
+  <script src="/js/pets.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
